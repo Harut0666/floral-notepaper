@@ -61,13 +61,13 @@ describe("MainWindow editor undo", () => {
 
   test("focuses the editor and runs the browser undo command", () => {
     const focus = vi.fn();
-    const execCommand = vi.fn(() => true);
-    const textarea = { disabled: false, focus } as unknown as HTMLTextAreaElement;
+    const undo = vi.fn(() => true);
+    const editor = { focus, undo };
 
-    const undone = runEditorUndo(textarea, { execCommand });
+    const undone = runEditorUndo(editor);
 
     expect(undone).toBe(true);
     expect(focus).toHaveBeenCalledOnce();
-    expect(execCommand).toHaveBeenCalledWith("undo");
+    expect(undo).toHaveBeenCalledOnce();
   });
 });

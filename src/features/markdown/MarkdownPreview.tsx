@@ -2,13 +2,25 @@ import { useState, useCallback } from "react";
 import Markdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import remarkMath from "remark-math";
+import rehypeHighlight from "rehype-highlight";
 import rehypeKatex from "rehype-katex";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import type { Components } from "react-markdown";
 import "katex/dist/katex.min.css";
 
+function getCodeBlockLanguage(node: React.ReactNode): string | null {
+  if (!node || Array.isArray(node)) return null;
+  if (typeof node === "object" && "props" in node) {
+    const className = (node as React.ReactElement<{ className?: string }>).props.className;
+    const match = className?.match(/language-([\w-]+)/);
+    return match?.[1] ?? null;
+  }
+  return null;
+}
+
 function CodeBlock({ children }: { children: React.ReactNode }) {
   const [copied, setCopied] = useState(false);
+  const language = getCodeBlockLanguage(children);
 
   const handleCopy = useCallback(() => {
     const text = extractText(children);
@@ -19,15 +31,35 @@ function CodeBlock({ children }: { children: React.ReactNode }) {
   }, [children]);
 
   return (
-    <pre className="my-3 px-4 py-3 rounded bg-paper-warm/80 overflow-x-auto relative group">
-      <button
-        type="button"
-        onClick={handleCopy}
-        className="absolute top-2 right-2 px-1.5 py-0.5 rounded text-[10px] font-mono bg-paper-deep/30 text-ink-ghost opacity-0 group-hover:opacity-100 hover:bg-paper-deep/50 hover:text-ink-soft transition-all cursor-pointer"
+    <pre
+      className="my-4 overflow-hidden rounded-2xl relative group"
+      style={{
+        border: "1px solid color-mix(in srgb, var(--color-paper-deep) 55%, transparent)",
+        backgroundColor: "color-mix(in srgb, var(--color-paper-warm) 88%, var(--color-cloud))",
+        boxShadow: "0 10px 30px color-mix(in srgb, var(--color-ink) 8%, transparent)",
+      }}
+    >
+      <div
+        className="flex items-center justify-between px-4 py-2 backdrop-blur-sm"
+        style={{
+          borderBottom: "1px solid color-mix(in srgb, var(--color-paper-deep) 35%, transparent)",
+          backgroundColor: "color-mix(in srgb, var(--color-cloud) 72%, transparent)",
+        }}
       >
-        {copied ? "已复制" : "复制"}
-      </button>
-      {children}
+        <span className="text-[10px] font-mono tracking-[0.18em] uppercase text-ink-ghost/80">
+          {language ?? "code"}
+        </span>
+        <button
+          type="button"
+          onClick={handleCopy}
+          className="px-2 py-0.5 rounded-md text-[10px] font-mono bg-paper-deep/25 text-ink-ghost hover:bg-paper-deep/45 hover:text-ink-soft transition-all cursor-pointer"
+        >
+          {copied ? "已复制" : "复制"}
+        </button>
+      </div>
+      <div className="overflow-x-auto px-4 py-3 [&_.hljs]:bg-transparent [&_.hljs]:p-0 [&_.hljs]:text-[0.85em] [&_.hljs]:leading-[1.8] [&_.hljs]:text-[var(--color-ink-soft)] [&_.hljs-keyword]:text-[#8a4fff] [&_.hljs-string]:text-[#8b5a2b] [&_.hljs-title]:text-[#0d6d88] [&_.hljs-number]:text-[#c25f2c] [&_.hljs-comment]:text-[#8f8a7f] [&_.hljs-comment]:italic [&_.hljs-built_in]:text-[#2b5f8d] dark:[&_.hljs-string]:text-[#d6b07c] dark:[&_.hljs-title]:text-[#7fd0e6] dark:[&_.hljs-number]:text-[#f29d66] dark:[&_.hljs-comment]:text-[#9a9488] dark:[&_.hljs-built_in]:text-[#8cb7ff]">
+        {children}
+      </div>
     </pre>
   );
 }
@@ -49,7 +81,7 @@ interface MarkdownPreviewProps {
 }
 
 const remarkPlugins = [remarkGfm, remarkMath];
-const rehypePlugins = [rehypeKatex];
+const rehypePlugins = [rehypeKatex, rehypeHighlight];
 
 const components: Components = {
   h1: ({ children }) => (
@@ -106,13 +138,21 @@ const components: Components = {
     const isBlock = className?.startsWith("language-") || String(children).includes("\n");
     if (isBlock) {
       return (
-        <code className="text-[0.85em] font-mono text-ink-soft leading-[1.8] whitespace-pre">
+        <code
+          className={`${className ?? ""} bg-transparent text-[0.85em] font-mono text-ink-soft leading-[1.8] whitespace-pre`}
+          style={{ backgroundColor: "transparent", color: "var(--color-ink-soft)" }}
+        >
           {children}
         </code>
       );
     }
     return (
-      <code className="px-1.5 py-0.5 text-[0.85em] font-mono bg-paper-warm rounded text-bamboo">
+      <code
+        className="px-1.5 py-0.5 text-[0.85em] font-mono rounded text-bamboo"
+        style={{
+          backgroundColor: "color-mix(in srgb, var(--color-paper-warm) 92%, var(--color-cloud))",
+        }}
+      >
         {children}
       </code>
     );
