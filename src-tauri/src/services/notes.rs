@@ -34,6 +34,12 @@ pub struct AppConfig {
     pub remember_surface_size: bool,
     #[serde(default = "default_tile_ctrl_close")]
     pub tile_ctrl_close: bool,
+    #[serde(default = "default_toolbar_position")]
+    pub toolbar_position: String,
+    #[serde(default = "default_preview_theme")]
+    pub preview_theme: String,
+    #[serde(default = "default_code_theme")]
+    pub code_theme: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub surface_width: Option<u32>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -501,6 +507,9 @@ impl NoteStore {
             external_file_auto_save: default_external_file_auto_save(),
             remember_surface_size: default_remember_surface_size(),
             tile_ctrl_close: default_tile_ctrl_close(),
+            toolbar_position: default_toolbar_position(),
+            preview_theme: default_preview_theme(),
+            code_theme: default_code_theme(),
             surface_width: None,
             surface_height: None,
         }
@@ -787,6 +796,18 @@ fn default_tile_ctrl_close() -> bool {
     true
 }
 
+fn default_toolbar_position() -> String {
+    "top".into()
+}
+
+fn default_preview_theme() -> String {
+    "default".into()
+}
+
+fn default_code_theme() -> String {
+    "github".into()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -901,6 +922,8 @@ mod tests {
         assert_eq!(default_config.tile_color, "#f6f3ec");
         assert_eq!(default_config.tile_color_mode, "system");
         assert_eq!(default_config.theme, "system");
+        assert_eq!(default_config.preview_theme, "default");
+        assert_eq!(default_config.code_theme, "github");
         assert!(default_config.notes_dir.ends_with("notes"));
 
         let custom_notes_dir = store.base_dir().join("custom-notes");
@@ -919,6 +942,10 @@ mod tests {
             surface_font_size: 16,
             external_file_auto_save: true,
             remember_surface_size: true,
+            tile_ctrl_close: true,
+            toolbar_position: "left".into(),
+            preview_theme: "github".into(),
+            code_theme: "atom".into(),
             surface_width: None,
             surface_height: None,
         };

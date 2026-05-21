@@ -1285,6 +1285,10 @@ mod tests {
             surface_font_size: 14,
             external_file_auto_save: true,
             remember_surface_size: true,
+            tile_ctrl_close: true,
+            toolbar_position: "top".into(),
+            preview_theme: "default".into(),
+            code_theme: "github".into(),
             surface_width: None,
             surface_height: None,
         };
@@ -1303,6 +1307,10 @@ mod tests {
             surface_font_size: 16,
             external_file_auto_save: true,
             remember_surface_size: true,
+            tile_ctrl_close: true,
+            toolbar_position: "left".into(),
+            preview_theme: "github".into(),
+            code_theme: "atom".into(),
             surface_width: None,
             surface_height: None,
         };

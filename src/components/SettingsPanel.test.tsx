@@ -18,6 +18,9 @@ const config = {
   externalFileAutoSave: true,
   rememberSurfaceSize: true,
   tileCtrlClose: true,
+  toolbarPosition: "top" as const,
+  previewTheme: "default" as const,
+  codeTheme: "github" as const,
 };
 
 describe("SettingsPanel", () => {
@@ -48,5 +51,15 @@ describe("SettingsPanel", () => {
     expect(markup).toContain("编辑");
     expect(markup).toContain("分栏");
     expect(markup).toContain("预览");
+    expect(markup).toContain("预览主题");
+    expect(markup).toContain("代码主题");
+    expect(markup).toContain("mk-cute");
+    expect(markup).toContain("stackoverflow");
+    expect(markup).toContain("appearance-none");
+    expect(markup).toContain("bg-paper-warm/85");
+    expect(markup).toContain("data-floral-select-option");
+    expect(markup).not.toContain("编辑工具栏位置");
+    expect(markup).not.toContain(">上方<");
+    expect(markup).not.toContain(">左方<");
   });
 });

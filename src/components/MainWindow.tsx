@@ -3,11 +3,13 @@ import type { MouseEvent } from "react";
 import { emit, listen } from "@tauri-apps/api/event";
 import { exportMarkdownNote, importMarkdownNote } from "../features/importExport/api";
 import { MarkdownEditor } from "../features/markdown/MarkdownEditor";
-import type { FormatAction, MarkdownEditorHandle } from "../features/markdown/MarkdownEditor";
+import type { MarkdownEditorHandle } from "../features/markdown/MarkdownEditor";
 import { MarkdownPreview } from "../features/markdown/MarkdownPreview";
 import {
   chooseNotesDirectory,
   getConfig,
+  normalizeCodeTheme,
+  normalizePreviewTheme,
   normalizeViewMode,
   saveConfig,
 } from "../features/settings/api";
@@ -77,19 +79,6 @@ const saveStateLabel: Record<SaveState, string> = {
   error: "保存失败",
 };
 
-const toolbarButtons: { label: string; title: string; style: string; action: FormatAction }[] = [
-  { label: "B", title: "粗体", style: "font-bold", action: "bold" },
-  { label: "I", title: "斜体", style: "italic", action: "italic" },
-  { label: "H", title: "标题", style: "font-bold", action: "heading" },
-  { label: "—", title: "分割线", style: "", action: "hr" },
-  { label: "•", title: "无序列表", style: "", action: "ul" },
-  { label: "1.", title: "有序列表", style: "font-mono text-[9px]", action: "ol" },
-  { label: "<>", title: "代码", style: "font-mono text-[9px]", action: "code" },
-  { label: "❝", title: "引用", style: "", action: "quote" },
-  { label: "∑", title: "行内公式", style: "font-mono text-[11px]", action: "inlineMath" },
-  { label: "∫", title: "块级公式", style: "font-mono text-[11px]", action: "blockMath" },
-];
-
 export function runEditorUndo(editor: Pick<MarkdownEditorHandle, "focus" | "undo"> | null): boolean {
   if (!editor) return false;
   editor.focus();
@@ -142,9 +131,6 @@ export function MainWindow({
   const [dragOverCategory, setDragOverCategory] = useState<string | null>(null);
   const [sidebarWidth, setSidebarWidth] = useState(280);
   const [isResizingSidebar, setIsResizingSidebar] = useState(false);
-  const [splitRatio, setSplitRatio] = useState(0.5);
-  const [isResizingSplit, setIsResizingSplit] = useState(false);
-  const splitContainerRef = useRef<HTMLDivElement>(null);
   const [categoryMenu, setCategoryMenu] = useState<CategoryMenuState | null>(null);
   const [categoryMenuClosing, setCategoryMenuClosing] = useState(false);
   const [categoryMenuConfirmDelete, setCategoryMenuConfirmDelete] = useState(false);
@@ -207,6 +193,7 @@ export function MainWindow({
       );
     });
   }, []);
+
 
   const loadNote = useCallback(
     async (id: string) => {
@@ -282,9 +269,15 @@ export function MainWindow({
           listCategories(),
         ]);
         if (cancelled) return;
-        setSettingsConfig(loadedConfig);
-        setSavedNotesDir(loadedConfig.notesDir);
-        setViewMode(normalizeViewMode(loadedConfig.defaultViewMode));
+        const normalizedConfig = {
+          ...loadedConfig,
+          codeTheme: normalizeCodeTheme(loadedConfig.codeTheme),
+          defaultViewMode: normalizeViewMode(loadedConfig.defaultViewMode),
+          previewTheme: normalizePreviewTheme(loadedConfig.previewTheme),
+        };
+        setSettingsConfig(normalizedConfig);
+        setSavedNotesDir(normalizedConfig.notesDir);
+        setViewMode(normalizeViewMode(normalizedConfig.defaultViewMode));
         setNotes(loadedNotes);
         setCategories(loadedCategories);
         setCollapsedCategories(new Set(loadedCategories));
@@ -485,7 +478,12 @@ export function MainWindow({
     setErrorMessage(null);
     try {
       const config = await getConfig();
-      setSettingsConfig(config);
+      setSettingsConfig({
+        ...config,
+        codeTheme: normalizeCodeTheme(config.codeTheme),
+        defaultViewMode: normalizeViewMode(config.defaultViewMode),
+        previewTheme: normalizePreviewTheme(config.previewTheme),
+      });
       setSavedNotesDir(config.notesDir);
     } catch (error) {
       setErrorMessage(getErrorMessage(error));
@@ -516,12 +514,19 @@ export function MainWindow({
         const previousNotesDir = savedNotesDir ?? nextConfig.notesDir;
         const normalizedConfig = {
           ...nextConfig,
+          codeTheme: normalizeCodeTheme(nextConfig.codeTheme),
           defaultViewMode: normalizeViewMode(nextConfig.defaultViewMode),
+          previewTheme: normalizePreviewTheme(nextConfig.previewTheme),
           tileColor: normalizeTileColor(nextConfig.tileColor),
         };
         try {
           const savedConfig = await saveConfig(normalizedConfig);
-          setSettingsConfig(savedConfig);
+          setSettingsConfig({
+            ...savedConfig,
+            codeTheme: normalizeCodeTheme(savedConfig.codeTheme),
+            defaultViewMode: normalizeViewMode(savedConfig.defaultViewMode),
+            previewTheme: normalizePreviewTheme(savedConfig.previewTheme),
+          });
           setSavedNotesDir(savedConfig.notesDir);
 
           if (savedConfig.notesDir !== previousNotesDir) {
@@ -542,9 +547,15 @@ export function MainWindow({
 
   const handleSettingsChange = useCallback(
     (nextConfig: AppConfig) => {
-      setSettingsConfig(nextConfig);
-      void emit("config-changed", nextConfig);
-      persistSettings(nextConfig);
+      const normalizedConfig = {
+        ...nextConfig,
+        codeTheme: normalizeCodeTheme(nextConfig.codeTheme),
+        defaultViewMode: normalizeViewMode(nextConfig.defaultViewMode),
+        previewTheme: normalizePreviewTheme(nextConfig.previewTheme),
+      };
+      setSettingsConfig(normalizedConfig);
+      void emit("config-changed", normalizedConfig);
+      persistSettings(normalizedConfig);
     },
     [persistSettings],
   );
@@ -826,31 +837,6 @@ export function MainWindow({
       document.body.style.cursor = "";
     };
   }, [isResizingSidebar]);
-
-  useEffect(() => {
-    if (!isResizingSplit) return;
-
-    document.body.style.userSelect = "none";
-    document.body.style.cursor = "col-resize";
-
-    const onMouseMove = (e: globalThis.MouseEvent) => {
-      const container = splitContainerRef.current;
-      if (!container) return;
-      const rect = container.getBoundingClientRect();
-      const ratio = (e.clientX - rect.left) / rect.width;
-      setSplitRatio(Math.min(Math.max(ratio, 0.2), 0.8));
-    };
-    const onMouseUp = () => setIsResizingSplit(false);
-
-    document.addEventListener("mousemove", onMouseMove);
-    document.addEventListener("mouseup", onMouseUp);
-    return () => {
-      document.removeEventListener("mousemove", onMouseMove);
-      document.removeEventListener("mouseup", onMouseUp);
-      document.body.style.userSelect = "";
-      document.body.style.cursor = "";
-    };
-  }, [isResizingSplit]);
 
   const handlePinEntry = async () => {
     if (!selectedId) return;
@@ -1654,7 +1640,10 @@ export function MainWindow({
               </div>
             </div>
 
-            <div key={viewMode} ref={splitContainerRef} className="flex-1 flex min-h-0 animate-view-fade">
+            <div
+              key={viewMode}
+              className="flex-1 flex min-h-0 animate-view-fade"
+            >
               {!selectedId && !isLoading ? (
                 <div className="flex-1 flex items-center justify-center text-[13px] text-ink-ghost">
                   选择或新建一篇笔记
@@ -1662,28 +1651,7 @@ export function MainWindow({
               ) : (
                 <>
                   {(viewMode === "edit" || viewMode === "split") && (
-                    <div
-                      className="flex flex-col min-h-0 shrink-0"
-                      style={{ width: viewMode === "split" ? `${splitRatio * 100}%` : "100%" }}
-                    >
-                      <div className="flex items-center gap-0.5 px-4 pt-2 pb-1 shrink-0">
-                        {toolbarButtons.map((button) => (
-                          <button
-                            key={button.label}
-                            title={button.title}
-                            onMouseDown={(e) => e.preventDefault()}
-                            onClick={() => {
-                              if (contentRef.current?.applyFormat(button.action)) {
-                                markDirty();
-                              }
-                            }}
-                            className={`w-6 h-6 flex items-center justify-center rounded text-[11px] text-ink-ghost hover:text-ink-faint hover:bg-paper-warm transition-all cursor-pointer ${button.style}`}
-                          >
-                            {button.label}
-                          </button>
-                        ))}
-                      </div>
-
+                    <div className="min-h-0 flex flex-1 flex-col">
                       <div className="flex-1 overflow-hidden px-5 pb-4">
                         <MarkdownEditor
                           ref={contentRef}
@@ -1694,40 +1662,30 @@ export function MainWindow({
                           }}
                           fontSize={settingsConfig?.fontSize ?? 14}
                           disabled={!selectedId}
+                          toolbarMode="official"
+                          previewTheme={settingsConfig?.previewTheme}
+                          codeTheme={settingsConfig?.codeTheme}
+                          viewMode={viewMode === "split" ? "split" : "edit"}
                         />
                       </div>
                     </div>
                   )}
 
-                  {viewMode === "split" && (
-                    <div
-                      className={`w-1 shrink-0 cursor-col-resize group relative ${isResizingSplit ? "bg-bamboo/30" : "hover:bg-bamboo/20"} transition-colors`}
-                      onMouseDown={(e) => {
-                        e.preventDefault();
-                        setIsResizingSplit(true);
-                      }}
-                    >
-                      <div className={`absolute inset-y-0 -left-1 -right-1 ${isResizingSplit ? "" : "group-hover:bg-bamboo/5"}`} />
-                    </div>
-                  )}
-
-                  {(viewMode === "preview" || viewMode === "split") && (
+                  {viewMode === "preview" && (
                     <div
                       className="flex flex-col min-h-0 min-w-0 flex-1"
                     >
-                      {viewMode === "split" && (
-                        <div className="px-4 pt-2.5 pb-1 shrink-0">
-                          <span className="text-[10px] text-ink-ghost/60 font-mono tracking-widest uppercase">
-                            Preview
-                          </span>
-                        </div>
-                      )}
                       <div
                         className={`flex-1 overflow-y-auto px-6 pb-6 ${
-                          viewMode === "preview" ? "pt-3" : "pt-1"
+                          viewMode === "preview" ? "pt-3" : "pt-4"
                         }`}
                       >
-                        <MarkdownPreview content={content} fontSize={settingsConfig?.fontSize ?? 14} />
+                        <MarkdownPreview
+                          content={content}
+                          fontSize={settingsConfig?.fontSize ?? 14}
+                          previewTheme={settingsConfig?.previewTheme}
+                          codeTheme={settingsConfig?.codeTheme}
+                        />
                       </div>
                     </div>
                   )}

@@ -4,6 +4,9 @@ import { beforeEach, describe, expect, test, vi } from "vitest";
 import {
   chooseNotesDirectory,
   getConfig,
+  normalizeCodeTheme,
+  normalizePreviewTheme,
+  normalizeToolbarPosition,
   normalizeViewMode,
   saveConfig,
 } from "./api";
@@ -43,6 +46,9 @@ describe("settings api", () => {
       externalFileAutoSave: true,
       rememberSurfaceSize: true,
       tileCtrlClose: true,
+      toolbarPosition: "top",
+      previewTheme: "default",
+      codeTheme: "github",
     };
     mockedInvoke.mockResolvedValue(config);
 
@@ -68,6 +74,9 @@ describe("settings api", () => {
       externalFileAutoSave: true,
       rememberSurfaceSize: true,
       tileCtrlClose: true,
+      toolbarPosition: "left",
+      previewTheme: "github",
+      codeTheme: "atom",
     };
     mockedInvoke.mockResolvedValue(config);
 
@@ -81,6 +90,26 @@ describe("settings api", () => {
     expect(normalizeViewMode("split")).toBe("split");
     expect(normalizeViewMode("preview")).toBe("preview");
     expect(normalizeViewMode("unknown")).toBe("split");
+  });
+
+  test("normalizes toolbar positions and falls back to top", () => {
+    expect(normalizeToolbarPosition("top")).toBe("top");
+    expect(normalizeToolbarPosition("left")).toBe("left");
+    expect(normalizeToolbarPosition("unknown")).toBe("top");
+  });
+
+  test("normalizes preview themes and falls back to default", () => {
+    expect(normalizePreviewTheme("default")).toBe("default");
+    expect(normalizePreviewTheme("mk-cute")).toBe("mk-cute");
+    expect(normalizePreviewTheme("cyanosis")).toBe("cyanosis");
+    expect(normalizePreviewTheme("unknown")).toBe("default");
+  });
+
+  test("normalizes code themes and falls back to github", () => {
+    expect(normalizeCodeTheme("github")).toBe("github");
+    expect(normalizeCodeTheme("atom")).toBe("atom");
+    expect(normalizeCodeTheme("stackoverflow")).toBe("stackoverflow");
+    expect(normalizeCodeTheme("unknown")).toBe("github");
   });
 
   test("chooses a notes directory through the folder picker", async () => {

@@ -1,6 +1,13 @@
 import { useEffect, useRef, useState } from "react";
 import { useHotkeyRecorder } from "@tanstack/react-hotkeys";
-import type { AppConfig, ThemeOption, TileColorMode, ViewMode } from "../features/settings/types";
+import type {
+  AppConfig,
+  MarkdownCodeTheme,
+  MarkdownPreviewTheme,
+  ThemeOption,
+  TileColorMode,
+  ViewMode,
+} from "../features/settings/types";
 import {
   formatHeldKeys,
   hotkeyToConfigString,
@@ -35,6 +42,26 @@ const viewModes: Array<{ value: ViewMode; label: string }> = [
   { value: "edit", label: "编辑" },
   { value: "split", label: "分栏" },
   { value: "preview", label: "预览" },
+];
+
+const previewThemes: Array<{ value: MarkdownPreviewTheme; label: string }> = [
+  { value: "default", label: "default" },
+  { value: "github", label: "github" },
+  { value: "vuepress", label: "vuepress" },
+  { value: "mk-cute", label: "mk-cute" },
+  { value: "smart-blue", label: "smart-blue" },
+  { value: "cyanosis", label: "cyanosis" },
+];
+
+const codeThemes: Array<{ value: MarkdownCodeTheme; label: string }> = [
+  { value: "github", label: "github" },
+  { value: "atom", label: "atom" },
+  { value: "a11y", label: "a11y" },
+  { value: "gradient", label: "gradient" },
+  { value: "kimbie", label: "kimbie" },
+  { value: "paraiso", label: "paraiso" },
+  { value: "qtcreator", label: "qtcreator" },
+  { value: "stackoverflow", label: "stackoverflow" },
 ];
 
 export function SettingsPanel({
@@ -268,6 +295,32 @@ export function SettingsPanel({
             onChange={(v) => setConfigValue("defaultViewMode", v)}
           />
         </section>
+
+        <section className="space-y-2">
+          <label className="block text-[11px] font-body text-ink-faint">
+            预览主题
+          </label>
+          <SelectRow
+            value={config.previewTheme}
+            options={previewThemes}
+            onChange={(value) =>
+              setConfigValue("previewTheme", value as MarkdownPreviewTheme)
+            }
+          />
+        </section>
+
+        <section className="space-y-2">
+          <label className="block text-[11px] font-body text-ink-faint">
+            代码主题
+          </label>
+          <SelectRow
+            value={config.codeTheme}
+            options={codeThemes}
+            onChange={(value) =>
+              setConfigValue("codeTheme", value as MarkdownCodeTheme)
+            }
+          />
+        </section>
       </div>
 
     </aside>
@@ -302,6 +355,38 @@ function ToggleRow({ label, checked, onChange }: ToggleRowProps) {
         />
       </div>
     </label>
+  );
+}
+
+interface SelectRowProps {
+  value: string;
+  options: Array<{ value: string; label: string }>;
+  onChange: (value: string) => void;
+}
+
+function SelectRow({ value, options, onChange }: SelectRowProps) {
+  return (
+    <div className="relative">
+      <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-ink-faint text-[10px]">
+        ▾
+      </span>
+      <select
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+        className="w-full h-9 px-3 pr-8 rounded-lg appearance-none bg-paper-warm/85 border border-paper-deep/35 text-[12px] text-ink-soft outline-none cursor-pointer hover:border-paper-deep/55 hover:bg-paper-warm/90 focus:border-bamboo/35 focus:bg-paper-warm/90 transition-colors"
+      >
+        {options.map((option) => (
+          <option
+            key={option.value}
+            value={option.value}
+            data-floral-select-option
+            className="bg-paper-warm text-ink-soft"
+          >
+            {option.label}
+          </option>
+        ))}
+      </select>
+    </div>
   );
 }
 

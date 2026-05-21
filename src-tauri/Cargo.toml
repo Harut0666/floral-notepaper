@@ -7,6 +7,14 @@ edition = "2021"
 
 # See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
 
+[profile.release]
+# 优化体积
+opt-level = "z"     # 优化体积而非速度
+lto = true          # 启用链接时优化
+codegen-units = 1   # 减少并行代码生成单元以获得更好的优化
+panic = "abort"     # 减小二进制体积
+strip = true        # 移除符号信息
+
 [lib]
 # The `_lib` suffix may seem redundant but it is necessary
 # to make the lib name unique and wouldn't conflict with the bin name.

@@ -1,210 +1,115 @@
-import { useState, useCallback } from "react";
-import Markdown from "react-markdown";
-import remarkGfm from "remark-gfm";
-import remarkMath from "remark-math";
-import rehypeHighlight from "rehype-highlight";
-import rehypeKatex from "rehype-katex";
+import { useEffect, useMemo, useRef, type CSSProperties } from "react";
 import { openUrl } from "@tauri-apps/plugin-opener";
-import type { Components } from "react-markdown";
+import { MdPreview } from "md-editor-rt";
+import "md-editor-rt/lib/style.css";
 import "katex/dist/katex.min.css";
-
-function getCodeBlockLanguage(node: React.ReactNode): string | null {
-  if (!node || Array.isArray(node)) return null;
-  if (typeof node === "object" && "props" in node) {
-    const className = (node as React.ReactElement<{ className?: string }>).props.className;
-    const match = className?.match(/language-([\w-]+)/);
-    return match?.[1] ?? null;
-  }
-  return null;
-}
-
-function CodeBlock({ children }: { children: React.ReactNode }) {
-  const [copied, setCopied] = useState(false);
-  const language = getCodeBlockLanguage(children);
-
-  const handleCopy = useCallback(() => {
-    const text = extractText(children);
-    void navigator.clipboard.writeText(text).then(() => {
-      setCopied(true);
-      setTimeout(() => setCopied(false), 1500);
-    });
-  }, [children]);
-
-  return (
-    <pre
-      className="my-4 overflow-hidden rounded-2xl relative group"
-      style={{
-        border: "1px solid color-mix(in srgb, var(--color-paper-deep) 55%, transparent)",
-        backgroundColor: "color-mix(in srgb, var(--color-paper-warm) 88%, var(--color-cloud))",
-        boxShadow: "0 10px 30px color-mix(in srgb, var(--color-ink) 8%, transparent)",
-      }}
-    >
-      <div
-        className="flex items-center justify-between px-4 py-2 backdrop-blur-sm"
-        style={{
-          borderBottom: "1px solid color-mix(in srgb, var(--color-paper-deep) 35%, transparent)",
-          backgroundColor: "color-mix(in srgb, var(--color-cloud) 72%, transparent)",
-        }}
-      >
-        <span className="text-[10px] font-mono tracking-[0.18em] uppercase text-ink-ghost/80">
-          {language ?? "code"}
-        </span>
-        <button
-          type="button"
-          onClick={handleCopy}
-          className="px-2 py-0.5 rounded-md text-[10px] font-mono bg-paper-deep/25 text-ink-ghost hover:bg-paper-deep/45 hover:text-ink-soft transition-all cursor-pointer"
-        >
-          {copied ? "已复制" : "复制"}
-        </button>
-      </div>
-      <div className="overflow-x-auto px-4 py-3 [&_.hljs]:bg-transparent [&_.hljs]:p-0 [&_.hljs]:text-[0.85em] [&_.hljs]:leading-[1.8] [&_.hljs]:text-[var(--color-ink-soft)] [&_.hljs-keyword]:text-[#8a4fff] [&_.hljs-string]:text-[#8b5a2b] [&_.hljs-title]:text-[#0d6d88] [&_.hljs-number]:text-[#c25f2c] [&_.hljs-comment]:text-[#8f8a7f] [&_.hljs-comment]:italic [&_.hljs-built_in]:text-[#2b5f8d] dark:[&_.hljs-string]:text-[#d6b07c] dark:[&_.hljs-title]:text-[#7fd0e6] dark:[&_.hljs-number]:text-[#f29d66] dark:[&_.hljs-comment]:text-[#9a9488] dark:[&_.hljs-built_in]:text-[#8cb7ff]">
-        {children}
-      </div>
-    </pre>
-  );
-}
-
-function extractText(node: React.ReactNode): string {
-  if (typeof node === "string") return node;
-  if (typeof node === "number") return String(node);
-  if (node == null || typeof node === "boolean") return "";
-  if (Array.isArray(node)) return node.map(extractText).join("");
-  if (typeof node === "object" && "props" in node) {
-    return extractText((node as React.ReactElement<{ children?: React.ReactNode }>).props.children);
-  }
-  return "";
-}
+import type { MarkdownCodeTheme, MarkdownPreviewTheme } from "../settings/types";
+import {
+  applyMarkdownHighlightTheme,
+  defaultMarkdownCodeTheme,
+  defaultMarkdownPreviewTheme,
+  ensureMarkdownRuntimeConfigured,
+} from "./markdownRuntime";
+import { useMarkdownTheme } from "./useMarkdownTheme";
 
 interface MarkdownPreviewProps {
   content: string;
   fontSize?: number;
+  previewTheme?: MarkdownPreviewTheme;
+  codeTheme?: MarkdownCodeTheme;
 }
 
-const remarkPlugins = [remarkGfm, remarkMath];
-const rehypePlugins = [rehypeKatex, rehypeHighlight];
+ensureMarkdownRuntimeConfigured();
 
-const components: Components = {
-  h1: ({ children }) => (
-    <h1 className="text-[1.57em] font-display font-bold text-ink mt-6 mb-4 tracking-wide">
-      {children}
-    </h1>
-  ),
-  h2: ({ children }) => (
-    <h2 className="text-[1.21em] font-display font-bold text-ink mt-7 mb-3 tracking-wide">
-      {children}
-    </h2>
-  ),
-  h3: ({ children }) => (
-    <h3 className="text-[1.07em] font-display font-bold text-ink mt-5 mb-2 tracking-wide">
-      {children}
-    </h3>
-  ),
-  h4: ({ children }) => (
-    <h4 className="text-[1em] font-display font-semibold text-ink mt-4 mb-2 tracking-wide">
-      {children}
-    </h4>
-  ),
-  p: ({ children }) => (
-    <p className="text-ink-soft leading-[1.9]">{children}</p>
-  ),
-  strong: ({ children }) => (
-    <strong className="font-semibold text-ink">{children}</strong>
-  ),
-  em: ({ children }) => (
-    <em className="italic text-bamboo-light">{children}</em>
-  ),
-  blockquote: ({ children }) => (
-    <blockquote className="border-l-2 border-bamboo/40 pl-4 my-3 text-ink-soft/80 italic leading-[1.9]">
-      {children}
-    </blockquote>
-  ),
-  ul: ({ children }) => (
-    <ul className="ml-4 text-ink-soft leading-[1.9] list-disc list-outside marker:text-bamboo/40">
-      {children}
-    </ul>
-  ),
-  ol: ({ children }) => (
-    <ol className="ml-4 text-ink-soft leading-[1.9] list-decimal list-outside marker:text-bamboo/50 marker:font-mono marker:text-[0.85em]">
-      {children}
-    </ol>
-  ),
-  li: ({ children }) => (
-    <li className="text-ink-soft leading-[1.9]">{children}</li>
-  ),
-  hr: () => (
-    <hr className="my-6 border-none h-px bg-gradient-to-r from-transparent via-paper-deep to-transparent" />
-  ),
-  code: ({ className, children }) => {
-    const isBlock = className?.startsWith("language-") || String(children).includes("\n");
-    if (isBlock) {
-      return (
-        <code
-          className={`${className ?? ""} bg-transparent text-[0.85em] font-mono text-ink-soft leading-[1.8] whitespace-pre`}
-          style={{ backgroundColor: "transparent", color: "var(--color-ink-soft)" }}
-        >
-          {children}
-        </code>
-      );
-    }
-    return (
-      <code
-        className="px-1.5 py-0.5 text-[0.85em] font-mono rounded text-bamboo"
-        style={{
-          backgroundColor: "color-mix(in srgb, var(--color-paper-warm) 92%, var(--color-cloud))",
-        }}
-      >
-        {children}
-      </code>
+export function MarkdownPreview({
+  content,
+  fontSize = 14,
+  previewTheme = defaultMarkdownPreviewTheme,
+  codeTheme = defaultMarkdownCodeTheme,
+}: MarkdownPreviewProps) {
+  const wrapperRef = useRef<HTMLDivElement | null>(null);
+  const theme = useMarkdownTheme();
+
+  useEffect(() => {
+    applyMarkdownHighlightTheme(codeTheme, theme);
+  }, [codeTheme, theme]);
+
+  const shellStyle = useMemo(
+    () =>
+      ({
+        "--floral-preview-font-size": `${fontSize}px`,
+        "--md-color": "var(--color-ink-soft)",
+        "--md-hover-color": "var(--color-ink)",
+        "--md-bk-color": "transparent",
+        "--md-bk-color-outstand": "color-mix(in srgb, var(--color-paper-warm) 88%, transparent)",
+        "--md-bk-hover-color": "color-mix(in srgb, var(--color-paper-warm) 92%, transparent)",
+        "--md-border-color": "color-mix(in srgb, var(--color-paper-deep) 35%, transparent)",
+        "--md-border-hover-color": "color-mix(in srgb, var(--color-paper-deep) 55%, transparent)",
+        "--md-border-active-color": "color-mix(in srgb, var(--color-bamboo) 45%, transparent)",
+        "--md-theme-link-color": "var(--color-bamboo)",
+        "--md-theme-link-hover-color": "var(--color-bamboo-light)",
+        "--md-theme-heading-color": "var(--color-ink)",
+      }) as CSSProperties,
+      [fontSize],
     );
-  },
-  pre: ({ children }) => <CodeBlock>{children}</CodeBlock>,
-  a: ({ href, children }) => (
-    <a
-      href={href}
-      onClick={(e) => {
-        e.preventDefault();
-        if (href) openUrl(href);
-      }}
-      className="text-bamboo hover:text-bamboo-light underline underline-offset-2 cursor-pointer"
-    >
-      {children}
-    </a>
-  ),
-  table: ({ children }) => (
-    <div className="my-3 overflow-x-auto">
-      <table className="w-full text-[0.93em] border-collapse">{children}</table>
-    </div>
-  ),
-  th: ({ children }) => (
-    <th className="text-left px-3 py-1.5 border-b border-paper-deep/30 font-semibold text-ink text-[0.85em]">
-      {children}
-    </th>
-  ),
-  td: ({ children }) => (
-    <td className="px-3 py-1.5 border-b border-paper-deep/15 text-ink-soft">
-      {children}
-    </td>
-  ),
-  input: ({ checked, ...props }) => (
-    <input
-      {...props}
-      checked={checked}
-      disabled
-      className="mr-1.5 accent-bamboo"
-    />
-  ),
-};
 
-export function MarkdownPreview({ content, fontSize = 14 }: MarkdownPreviewProps) {
-  return (
-    <div className="font-body" style={{ fontSize: `${fontSize}px` }}>
-      {content.trim() ? (
-        <Markdown remarkPlugins={remarkPlugins} rehypePlugins={rehypePlugins} components={components}>
-          {content}
-        </Markdown>
-      ) : (
+  useEffect(() => {
+    const wrapper = wrapperRef.current;
+    if (!wrapper) return;
+
+    const handleClick = (event: MouseEvent) => {
+      const target = event.target;
+      if (!(target instanceof Element)) return;
+
+      const anchor = target.closest("a[href]");
+      if (!(anchor instanceof HTMLAnchorElement)) return;
+
+      event.preventDefault();
+      const href = anchor.getAttribute("href");
+      if (href) {
+        void openUrl(href);
+      }
+    };
+
+    wrapper.addEventListener("click", handleClick);
+    return () => wrapper.removeEventListener("click", handleClick);
+  }, []);
+
+  if (!content.trim()) {
+    return (
+      <div className="flex h-full w-full items-center justify-center">
         <p className="text-ink-ghost leading-[1.9]">预览区会显示当前笔记内容</p>
-      )}
+      </div>
+    );
+  }
+
+  return (
+    <div
+      ref={wrapperRef}
+      className={[
+        "h-full w-full overflow-y-auto font-body",
+        "[&_.md-editor]:border-none [&_.md-editor]:bg-transparent [&_.md-editor]:h-full",
+        "[&_.md-editor]:[--md-bk-color:transparent] [&_.md-editor]:[--md-bk-color-outstand:color-mix(in_srgb,var(--color-paper-warm)_88%,transparent)] [&_.md-editor]:[--md-bk-hover-color:color-mix(in_srgb,var(--color-paper-warm)_92%,transparent)]",
+        "[&_.md-editor]:[--md-border-color:color-mix(in_srgb,var(--color-paper-deep)_35%,transparent)] [&_.md-editor]:[--md-border-hover-color:color-mix(in_srgb,var(--color-paper-deep)_55%,transparent)] [&_.md-editor]:[--md-border-active-color:color-mix(in_srgb,var(--color-bamboo)_45%,transparent)]",
+        "[&_.md-editor]:[--md-color:var(--color-ink-soft)] [&_.md-editor]:[--md-hover-color:var(--color-ink)]",
+        "[&_.md-editor-preview-wrapper]:h-full [&_.md-editor-preview-wrapper]:overflow-y-auto",
+        "[&_.md-editor-preview]:min-h-full [&_.md-editor-preview]:px-6 [&_.md-editor-preview]:py-4 [&_.md-editor-preview]:text-[length:var(--floral-preview-font-size)] [&_.md-editor-preview]:leading-[1.9]",
+        "[&_.md-editor-preview_h1]:font-display [&_.md-editor-preview_h2]:font-display [&_.md-editor-preview_h3]:font-display [&_.md-editor-preview_h4]:font-display",
+        "[&_.md-editor-preview_h1]:tracking-wide [&_.md-editor-preview_h2]:tracking-wide [&_.md-editor-preview_h3]:tracking-wide [&_.md-editor-preview_h4]:tracking-wide",
+        "[&_.md-editor-preview_blockquote]:border-l-2 [&_.md-editor-preview_blockquote]:border-bamboo/40 [&_.md-editor-preview_blockquote]:pl-4 [&_.md-editor-preview_blockquote]:italic",
+        "[&_.md-editor-preview_ul]:list-disc [&_.md-editor-preview_ul]:ml-4 [&_.md-editor-preview_ol]:list-decimal [&_.md-editor-preview_ol]:ml-4",
+        "[&_.md-editor-preview_table]:w-full [&_.md-editor-preview_table]:border-collapse",
+      ].join(" ")}
+      style={shellStyle}
+    >
+      <MdPreview
+        value={content}
+        theme={theme}
+        previewTheme={previewTheme}
+        codeTheme={codeTheme}
+        style={{ backgroundColor: "transparent", height: "100%" }}
+      />
     </div>
   );
 }
+
